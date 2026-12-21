@@ -1,0 +1,15 @@
+export function totals(transactions) {
+  const income = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0);
+  const expense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0);
+  return { income, expense, balance: income - expense, savings: income ? ((income - expense) / income) * 100 : 0 };
+}
+
+export function scoreOption(option) {
+  const riskPenalty = { low: 0, medium: 12, high: 25 }[option.risk] || 0;
+  const liquidityBonus = Math.max(0, 20 - Number(option.term || 0) / 3);
+  return Math.max(0, Math.min(100, Math.round(Number(option.returnRate) * 7 + liquidityBonus - riskPenalty)));
+}
+
+export function recommendation(options) {
+  return [...options].sort((a, b) => scoreOption(b) - scoreOption(a))[0];
+}
