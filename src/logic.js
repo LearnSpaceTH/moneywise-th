@@ -10,6 +10,10 @@ export function scoreOption(option) {
   return Math.max(0, Math.min(100, Math.round(Number(option.returnRate) * 7 + liquidityBonus - riskPenalty)));
 }
 
+export function expectedReturn(option) {
+  return Number(option.cost) * (Number(option.returnRate) / 100) * (Number(option.term) / 12);
+}
+
 export function recommendation(options) {
   return [...options].sort((a, b) => scoreOption(b) - scoreOption(a))[0];
 }
@@ -19,7 +23,9 @@ export function budgetRows(transactions, budgets = {}, month) {
   transactions.filter(t => t.type === 'expense' && t.date.startsWith(month)).forEach(t => {
     spent[t.category] = (spent[t.category] || 0) + Number(t.amount);
   });
-  return Object.entries(budgets).map(([category, limit]) => {
+  const categories = new Set([...Object.keys(budgets), ...Object.keys(spent)]);
+  return [...categories].map(category => {
+    const limit = budgets[category] || 0;
     const numericLimit = Number(limit);
     const numericSpent = spent[category] || 0;
     return { category, limit: numericLimit, spent: numericSpent, ratio: numericLimit ? numericSpent / numericLimit : 0 };
@@ -27,5 +33,5 @@ export function budgetRows(transactions, budgets = {}, month) {
 }
 
 export function budgetStatus(row) {
-  return row.ratio >= 1 ? 'over' : row.ratio >= 0.8 ? 'near' : 'ok';
+  return row.limit === 0 && row.spent > 0 ? 'over' : row.ratio >= 1 ? 'over' : row.ratio >= 0.8 ? 'near' : 'ok';
 }
