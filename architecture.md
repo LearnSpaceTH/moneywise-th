@@ -18,39 +18,19 @@ Navy (#102A43) สื่อถึงความมั่นคงและส�
 ## Layout Paradigm
 แผงควบคุมแบบ rail ซ้าย + พื้นที่ทำงานที่ไหลต่อเนื่อง ใช้ summary cards เป็นจุดนำสายตา และใช้เส้นแบ่งบางแทนกล่องซ้อนจำนวนมาก
 
-## Signature Elements
-1. โลโก้เหรียญวงแหวนซ้อนเส้นกราฟ
-2. แถบ score meter และ risk meter ที่อ่านได้ในพริบตา
-3. ตัวเลขสำคัญมี tabular figures และ accent mint
-
 ## Interaction Philosophy
-การเพิ่มรายการต้องเร็วและมีค่าเริ่มต้นที่สมเหตุสมผล ทุกการลบมี confirmation การกรองและการเปรียบเทียบอัปเดตทันทีโดยไม่เปลี่ยนหน้า
-
-## Animation
-ใช้ fade/slide สั้น 160–220ms เฉพาะตอนสลับมุมมองและเพิ่มรายการ ไม่ใช้ animation ที่ทำให้ตัวเลขอ่านยาก
-
-## Typography System
-ใช้ Prompt เป็นหลักสำหรับภาษาไทยและตัวเลข, system sans เป็น fallback หัวข้อหนา 700, body 400, metadata 500
-
-## Brand Essence
-กระดานควบคุมที่ช่วยให้คนธรรมดาเห็นเงินของตัวเองชัดขึ้นและตัดสินใจอย่างมีหลักฐาน — ชัดเจน, รอบคอบ, ใช้งานได้จริง
-
-## Brand Voice
-พูดตรง กระชับ ไม่ตัดสินผู้ใช้ และไม่สัญญาผลตอบแทนเกินจริง
-ตัวอย่าง: “ดูเงินของคุณแบบไม่ต้องเดา” / “ตัวเลือกนี้คุ้มกว่า แต่ความเสี่ยงก็สูงขึ้นตาม”
-
-## Wordmark & Logo
-ใช้ monogram MW ในเหรียญวงแหวนคู่ โดยเส้นวงแหวนด้านในยกตัวขึ้นเหมือนกราฟสะสม
-
-## Signature Brand Color
-Mint Ledger #2DD4BF
+การเพิ่มรายการต้องเร็วและมีค่าเริ่มต้นที่สมเหตุสมผล ทุกการลบและการล้างข้อมูลมี confirmation การกรองและการเปรียบเทียบอัปเดตทันทีโดยไม่เปลี่ยนหน้า ปุ่ม period switch เปลี่ยนเฉพาะมุมมองและไม่เขียนทับข้อมูลถาวร
 
 ## Technical Architecture
-- Static Vite frontend, no server/database required
-- Browser localStorage for transactions and options; export/import JSON for backup
-- Data model: transactions {id,type,amount,category,date,note}; options {id,name,cost,returnRate,term,risk,notes}; budgets {YYYY-MM: {category: limit}}
-- Budget Planning calculates actual expense by month/category in the browser, shows 80% near-limit and 100% over-budget states, and keeps alerts local without push notifications or a server.
-- Budget Planning keeps the selected month in transient UI state and derives available months from current data, saved budgets, and transaction dates without changing the persisted data model.
-- `public/sw.js` provides a same-origin-only service worker: network-first for navigation and cache-first for same-origin GET assets; it never caches localStorage contents or cross-origin requests.
-- `public/manifest.webmanifest` enables installable offline-first behavior without adding accounts, analytics scripts, or a backend.
-- `public/manus-routes.json` lists `/`
+- Static Vite frontend, no server/database required.
+- Browser `localStorage` เป็นแหล่งข้อมูลหลัก; export/import เป็นกลไก backup ที่ผู้ใช้ควบคุมเอง.
+- Data model: `transactions {id,type,amount,category,date,note,label}`; `options {id,name,cost,monthlyContribution,returnRate,term,risk,notes}`; `budgets {YYYY-MM: {category: limit}}`; root `savingsGoal` เป็นจำนวนเงินเป้าหมาย.
+- `normalizeState` รองรับข้อมูลเก่าที่ไม่มี `label`, `monthlyContribution` หรือ `savingsGoal` โดยเติมค่าเริ่มต้นและจำกัดขนาด/ชนิดข้อมูลก่อน persist.
+- `periodBounds` สร้างขอบเขตวันจันทร์–อาทิตย์สำหรับสัปดาห์ และวันแรก–วันสุดท้ายสำหรับเดือน; `transactionsForPeriod` และ `budgetRowsForPeriod` ใช้กรองข้อมูลแบบ inclusive ตามวันที่.
+- `dcaProjection` คำนวณเงินต้นก้อนแรกและเงินเติมปลายเดือนด้วยอัตราผลตอบแทนรายเดือน โดยคืนค่าเงินที่ใส่ทั้งหมด มูลค่าปลายทาง และกำไรจำลอง.
+- Budget Planning คำนวณ actual expense ตามช่วงเวลา/หมวดหมู่ แสดงสถานะ 80% near-limit และ 100% over-budget; โหมดสัปดาห์ใช้ budget เดือนปัจจุบันเป็นค่ามาตรฐานอ้างอิง.
+- `public/sw.js` เป็น same-origin-only service worker: network-first สำหรับ navigation และ cache-first สำหรับ asset GET จาก origin เดียวกัน; ไม่ cache localStorage หรือ request ข้าม origin.
+- `public/manifest.webmanifest` ทำให้เว็บติดตั้งได้และใช้งาน offline-first โดยไม่มีบัญชี analytics หรือ backend.
+
+## Security Boundaries
+CSP, same-origin service worker, input normalization, output escaping, file-size/count limits, date/month validation และ CSV formula-injection protection ช่วยลด attack surface แต่ localStorage ไม่ได้เข้ารหัส หากอุปกรณ์หรือ browser ถูกบุกรุกข้อมูลอาจถูกอ่านได้ จึงไม่อ้างความปลอดภัย 100%.

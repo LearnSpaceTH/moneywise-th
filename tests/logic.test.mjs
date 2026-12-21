@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict';
-import { totals, scoreOption, expectedReturn, recommendation, budgetRows, budgetStatus } from '../src/logic.js';
+import {
+  totals,
+  scoreOption,
+  expectedReturn,
+  dcaProjection,
+  recommendation,
+  periodBounds,
+  transactionsForPeriod,
+  budgetRows,
+  budgetRowsForPeriod,
+  budgetStatus,
+} from '../src/logic.js';
 
 const transactions = [
   { type: 'income', amount: 10000 },
@@ -15,6 +26,27 @@ const best = recommendation([
   { name: 'balanced', returnRate: 5, term: 24, risk: 'medium' },
 ]);
 assert.equal(best.name, 'balanced');
+
+assert.deepEqual(dcaProjection({ cost: 10000, monthlyContribution: 500, returnRate: 0, term: 12 }), {
+  contributed: 16000,
+  futureValue: 16000,
+  gain: 0,
+});
+const dca = dcaProjection({ cost: 10000, monthlyContribution: 500, returnRate: 12, term: 12 });
+assert.equal(dca.contributed, 16000);
+assert.ok(dca.futureValue > dca.contributed);
+assert.ok(dca.gain > 0);
+
+assert.deepEqual(periodBounds('2026-12-23', 'week'), { start: '2026-12-21', end: '2026-12-27' });
+assert.deepEqual(periodBounds('2026-12-23', 'month'), { start: '2026-12-01', end: '2026-12-31' });
+const dated = [
+  { id: 'a', date: '2026-12-21', type: 'expense', amount: 100, category: 'อาหาร' },
+  { id: 'b', date: '2026-12-27', type: 'expense', amount: 200, category: 'อาหาร' },
+  { id: 'c', date: '2026-12-28', type: 'expense', amount: 300, category: 'อาหาร' },
+];
+assert.deepEqual(transactionsForPeriod(dated, 'week', '2026-12-23').map(t => t.id), ['a', 'b']);
+assert.deepEqual(transactionsForPeriod(dated, 'month', '2026-12-23').map(t => t.id), ['a', 'b', 'c']);
+
 const budget = budgetRows([
   { type: 'expense', amount: 4500, category: 'อาหาร', date: '2026-12-10' },
   { type: 'expense', amount: 600, category: 'เดินทาง', date: '2026-11-10' },
@@ -22,4 +54,7 @@ const budget = budgetRows([
 assert.deepEqual(budget[0], { category: 'อาหาร', limit: 5000, spent: 4500, ratio: 0.9 });
 assert.equal(budgetStatus(budget[0]), 'near');
 assert.equal(budgetStatus({ ratio: 1.1 }), 'over');
+const periodBudget = budgetRowsForPeriod(dated, { 'อาหาร': 1000 }, 'week', '2026-12-23');
+assert.deepEqual(periodBudget[0], { category: 'อาหาร', limit: 1000, spent: 300, ratio: 0.3 });
+
 console.log('logic tests passed');
