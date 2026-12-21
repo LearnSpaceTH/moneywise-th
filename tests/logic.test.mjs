@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { totals, scoreOption, recommendation } from '../src/logic.js';
+import { totals, scoreOption, recommendation, budgetRows, budgetStatus } from '../src/logic.js';
 
 const transactions = [
   { type: 'income', amount: 10000 },
@@ -14,4 +14,11 @@ const best = recommendation([
   { name: 'balanced', returnRate: 5, term: 24, risk: 'medium' },
 ]);
 assert.equal(best.name, 'balanced');
+const budget = budgetRows([
+  { type: 'expense', amount: 4500, category: 'อาหาร', date: '2026-12-10' },
+  { type: 'expense', amount: 600, category: 'เดินทาง', date: '2026-11-10' },
+], { 'อาหาร': 5000, 'เดินทาง': 1000 }, '2026-12');
+assert.deepEqual(budget[0], { category: 'อาหาร', limit: 5000, spent: 4500, ratio: 0.9 });
+assert.equal(budgetStatus(budget[0]), 'near');
+assert.equal(budgetStatus({ ratio: 1.1 }), 'over');
 console.log('logic tests passed');

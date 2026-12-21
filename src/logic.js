@@ -13,3 +13,19 @@ export function scoreOption(option) {
 export function recommendation(options) {
   return [...options].sort((a, b) => scoreOption(b) - scoreOption(a))[0];
 }
+
+export function budgetRows(transactions, budgets = {}, month) {
+  const spent = {};
+  transactions.filter(t => t.type === 'expense' && t.date.startsWith(month)).forEach(t => {
+    spent[t.category] = (spent[t.category] || 0) + Number(t.amount);
+  });
+  return Object.entries(budgets).map(([category, limit]) => {
+    const numericLimit = Number(limit);
+    const numericSpent = spent[category] || 0;
+    return { category, limit: numericLimit, spent: numericSpent, ratio: numericLimit ? numericSpent / numericLimit : 0 };
+  });
+}
+
+export function budgetStatus(row) {
+  return row.ratio >= 1 ? 'over' : row.ratio >= 0.8 ? 'near' : 'ok';
+}

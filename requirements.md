@@ -18,3 +18,10 @@
 ## Delivery
 - ทำงานได้ใน preview และ build เป็น static site ได้
 - พร้อมเชื่อม GitHub Pages หรือ static hosting ฟรี
+
+
+## Budget Planning
+- ตั้งงบประมาณรายเดือนแยกตามหมวดหมู่ได้
+- เปรียบเทียบยอดใช้จริงกับงบที่ตั้งไว้ พร้อม progress และยอดคงเหลือ
+- แจ้งเตือนเมื่อใช้ถึง 80% และแจ้งเตือนชัดเจนเมื่อใช้เกินงบ
+- ข้อมูล budget เก็บใน browser storage และรวมอยู่ในไฟล์ export/import JSON

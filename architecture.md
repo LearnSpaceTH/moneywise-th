@@ -48,5 +48,6 @@ Mint Ledger #2DD4BF
 ## Technical Architecture
 - Static Vite frontend, no server/database required
 - Browser localStorage for transactions and options; export/import JSON for backup
-- Data model: transactions {id,type,amount,category,date,note}; options {id,name,cost,returnRate,term,risk,notes}
+- Data model: transactions {id,type,amount,category,date,note}; options {id,name,cost,returnRate,term,risk,notes}; budgets {YYYY-MM: {category: limit}}
+- Budget Planning calculates actual expense by month/category in the browser, shows 80% near-limit and 100% over-budget states, and keeps alerts local without push notifications or a server.
 - `public/manus-routes.json` lists `/`
