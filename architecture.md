@@ -50,4 +50,7 @@ Mint Ledger #2DD4BF
 - Browser localStorage for transactions and options; export/import JSON for backup
 - Data model: transactions {id,type,amount,category,date,note}; options {id,name,cost,returnRate,term,risk,notes}; budgets {YYYY-MM: {category: limit}}
 - Budget Planning calculates actual expense by month/category in the browser, shows 80% near-limit and 100% over-budget states, and keeps alerts local without push notifications or a server.
+- Budget Planning keeps the selected month in transient UI state and derives available months from current data, saved budgets, and transaction dates without changing the persisted data model.
+- `public/sw.js` provides a same-origin-only service worker: network-first for navigation and cache-first for same-origin GET assets; it never caches localStorage contents or cross-origin requests.
+- `public/manifest.webmanifest` enables installable offline-first behavior without adding accounts, analytics scripts, or a backend.
 - `public/manus-routes.json` lists `/`
