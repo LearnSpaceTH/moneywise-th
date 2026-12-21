@@ -85,3 +85,13 @@ export function budgetRowsForPeriod(transactions, budgets = {}, period = 'month'
 export function budgetStatus(row) {
   return row.limit === 0 && row.spent > 0 ? 'over' : row.ratio >= 1 ? 'over' : row.ratio >= 0.8 ? 'near' : 'ok';
 }
+
+export function csvCell(value) {
+  const text = String(value ?? '').replace(/\r?\n/g, ' ');
+  const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${guarded.replaceAll('"', '""')}"`;
+}
+
+export function isBackupSizeAllowed(size, maxBytes = 2_000_000) {
+  return Number.isFinite(size) && size >= 0 && size <= maxBytes;
+}

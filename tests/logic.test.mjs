@@ -10,6 +10,8 @@ import {
   budgetRows,
   budgetRowsForPeriod,
   budgetStatus,
+  csvCell,
+  isBackupSizeAllowed,
 } from '../src/logic.js';
 
 const transactions = [
@@ -39,6 +41,8 @@ assert.ok(dca.gain > 0);
 
 assert.deepEqual(periodBounds('2026-12-23', 'week'), { start: '2026-12-21', end: '2026-12-27' });
 assert.deepEqual(periodBounds('2026-12-23', 'month'), { start: '2026-12-01', end: '2026-12-31' });
+assert.deepEqual(periodBounds('2026-12-31', 'week'), { start: '2026-12-28', end: '2027-01-03' });
+assert.deepEqual(periodBounds('2027-01-01', 'month'), { start: '2027-01-01', end: '2027-01-31' });
 const dated = [
   { id: 'a', date: '2026-12-21', type: 'expense', amount: 100, category: 'อาหาร' },
   { id: 'b', date: '2026-12-27', type: 'expense', amount: 200, category: 'อาหาร' },
@@ -56,5 +60,12 @@ assert.equal(budgetStatus(budget[0]), 'near');
 assert.equal(budgetStatus({ ratio: 1.1 }), 'over');
 const periodBudget = budgetRowsForPeriod(dated, { 'อาหาร': 1000 }, 'week', '2026-12-23');
 assert.deepEqual(periodBudget[0], { category: 'อาหาร', limit: 1000, spent: 300, ratio: 0.3 });
+
+assert.equal(csvCell('=SUM(A1:A2)'), '"\'=SUM(A1:A2)"');
+assert.equal(csvCell('+10'), '"\'+10"');
+assert.equal(csvCell('normal'), '"normal"');
+assert.equal(isBackupSizeAllowed(2_000_000), true);
+assert.equal(isBackupSizeAllowed(2_000_000 + 1), false);
+assert.equal(isBackupSizeAllowed(Number.NaN), false);
 
 console.log('logic tests passed');

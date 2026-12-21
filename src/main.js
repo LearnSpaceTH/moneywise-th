@@ -1,8 +1,9 @@
 import './style.css';
-import { totals, scoreOption, expectedReturn, dcaProjection, recommendation, periodBounds, transactionsForPeriod, budgetRows as calculateBudgetRows, budgetRowsForPeriod as calculateBudgetRowsForPeriod, budgetStatus as calculateBudgetStatus } from './logic.js';
+import { totals, scoreOption, expectedReturn, dcaProjection, recommendation, periodBounds, transactionsForPeriod, budgetRows as calculateBudgetRows, budgetRowsForPeriod as calculateBudgetRowsForPeriod, budgetStatus as calculateBudgetStatus, csvCell, isBackupSizeAllowed } from './logic.js';
 
 const STORAGE_KEY = 'moneywise-v1';
 const MAX_BACKUP_BYTES = 2_000_000;
+const CURRENT_SCHEMA_VERSION = 1;
 const MAX_TEXT_LENGTH = 160;
 const defaultState = {
   transactions: [
@@ -28,6 +29,7 @@ let activeBudgetMonth = new Date().toISOString().slice(0, 7);
 let activePeriod = 'month';
 let editingId = null;
 let transactionFilter = { q: '', type: 'all', category: 'all' };
+let storageWarning = '';
 
 function loadState() {
   try {
@@ -36,7 +38,7 @@ function loadState() {
   }
   catch { return structuredClone(defaultState); }
 }
-function persist() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); return true; } catch { showToast('บันทึกข้อมูลไม่สำเร็จ พื้นที่จัดเก็บอาจเต็ม'); return false; } }
+function persist() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); storageWarning = ''; return true; } catch { storageWarning = 'บันทึกข้อมูลไม่สำเร็จ ข้อมูลล่าสุดอาจยังไม่ถูกเก็บไว้ในอุปกรณ์ กรุณาส่งออกไฟล์สำรองและตรวจพื้นที่ว่างของเบราว์เซอร์'; showToast('บันทึกข้อมูลไม่สำเร็จ พื้นที่จัดเก็บอาจเต็มหรือถูกบล็อก'); return false; } }
 function money(value) { return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', maximumFractionDigits: 0 }).format(value || 0); }
 function number(value) { return new Intl.NumberFormat('th-TH', { maximumFractionDigits: 1 }).format(value || 0); }
 function dateText(value) { return new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`)); }
@@ -48,6 +50,8 @@ function safeDate(value) { const text = String(value); const valid = /^\d{4}-\d{
 function safeMonth(value) { const text = String(value); const valid = /^\d{4}-\d{2}$/.test(text) && !Number.isNaN(new Date(`${text}-01T00:00:00Z`).getTime()) && new Date(`${text}-01T00:00:00Z`).toISOString().slice(0, 7) === text; return valid ? text : null; }
 function safeRate(value) { const rate = Number(value); return Number.isFinite(rate) ? Math.max(0, Math.min(1000, rate)) : 0; }
 function normalizeState(input) {
+  const schemaVersion = Number.isInteger(input?.schemaVersion) ? input.schemaVersion : 0;
+  if (schemaVersion > CURRENT_SCHEMA_VERSION || schemaVersion < 0) throw new Error('ไม่รองรับ schemaVersion นี้');
   const transactions = Array.isArray(input.transactions) ? input.transactions.slice(0, 5000).map(t => ({ id: safeText(t.id, uid('t')), type: t.type === 'income' ? 'income' : 'expense', amount: safeAmount(t.amount), category: safeText(t.category, 'อื่น ๆ'), date: safeDate(t.date), note: safeText(t.note), label: safeText(t.label) })) : structuredClone(defaultState.transactions);
   const options = Array.isArray(input.options) ? input.options.slice(0, 200).map(o => ({ id: safeText(o.id, uid('o')), name: safeText(o.name, 'ตัวเลือกใหม่'), cost: safeAmount(o.cost), monthlyContribution: safeAmount(o.monthlyContribution), returnRate: safeRate(o.returnRate), term: Math.max(1, Math.min(600, Number(o.term) || 1)), risk: ['low', 'medium', 'high'].includes(o.risk) ? o.risk : 'medium', notes: safeText(o.notes) })) : structuredClone(defaultState.options);
   const budgets = {};
@@ -96,6 +100,7 @@ function render() {
       </aside>
       <main class="main-content">
         <header class="topbar"><div><span class="eyebrow">${dateLabel()}</span><h1>${activeView === 'overview' ? 'ดูเงินของคุณแบบไม่ต้องเดา' : activeView === 'transactions' ? 'รายการธุรกรรม' : activeView === 'budget' ? 'วางแผนงบประมาณรายเดือน' : 'เลือกให้คุ้มกับความเสี่ยง'}</h1></div><div class="top-actions"><span class="privacy-pill">⌁ Local-first</span><button class="avatar" aria-label="โปรไฟล์ผู้ใช้">GM</button></div></header>
+        ${storageWarning ? `<div class="storage-warning" role="alert">⚠ ${escapeHtml(storageWarning)}</div>` : ''}
         ${activeView === 'overview' ? overviewView(t, visibleTransactions) : activeView === 'transactions' ? transactionsView() : activeView === 'budget' ? budgetView() : optionsView()}
         <footer class="disclaimer"><span>ⓘ</span><p>MoneyWise เป็นเครื่องมือช่วยจัดระเบียบข้อมูล ไม่ใช่คำแนะนำการลงทุน และไม่มีการเชื่อมต่อข่าวตลาดแบบเรียลไทม์ ข้อมูลความเสี่ยงเป็นเกณฑ์เบื้องต้นจากข้อมูลที่คุณกรอก</p></footer>
       </main>
@@ -191,12 +196,11 @@ function openBudgetModal(category = '') { const month = activeBudgetMonth || cur
 function saveBudget(e, editingCategory = '', month = activeBudgetMonth || currentMonth()) { e.preventDefault(); const f = new FormData(e.target); const category = editingCategory || f.get('category'); const amount = Number(f.get('amount')); if (!state.budgets) state.budgets = {}; if (!state.budgets[month]) state.budgets[month] = {}; state.budgets[month][category] = amount; persist(); closeModal(); render(); showToast(`บันทึกงบ ${category} แล้ว`); }
 function closeModal() { document.querySelector('#modalRoot').innerHTML = ''; editingId = null; }
 function showToast(message) { const el = document.querySelector('#toast'); if (!el) return; el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2400); }
-function exportData() { const blob = new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `moneywise-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href); showToast('ส่งออกไฟล์สำรองแล้ว'); }
-function csvCell(value) { const text = String(value ?? '').replace(/\r?\n/g, ' '); const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text; return `"${guarded.replaceAll('"', '""')}"`; }
+function exportData() { const blob = new Blob([JSON.stringify({ ...state, schemaVersion: CURRENT_SCHEMA_VERSION, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `moneywise-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href); showToast('ส่งออกไฟล์สำรองแล้ว'); }
 function exportCsv() { const header = ['วันที่', 'ประเภท', 'หมวดหมู่', 'จำนวนเงิน', 'หมายเหตุ', 'ป้ายกำกับ']; const lines = state.transactions.map(t => [t.date, t.type === 'income' ? 'รายรับ' : 'รายจ่าย', t.category, t.amount, t.note || '', t.label || ''].map(csvCell).join(',')); const csv = `\uFEFF${header.map(csvCell).join(',')}\n${lines.join('\n')}`; const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `moneywise-transactions-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href); showToast('ส่งออก CSV แล้ว'); }
 function parseCsvLine(line) { const values = []; let value = ''; let quoted = false; for (let i = 0; i < line.length; i += 1) { const char = line[i]; if (char === '"' && line[i + 1] === '"' && quoted) { value += '"'; i += 1; } else if (char === '"') quoted = !quoted; else if (char === ',' && !quoted) { values.push(value); value = ''; } else value += char; } values.push(value); return values; }
 function parseCsv(text) { const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean); if (lines.length < 2) throw new Error(); return lines.slice(1).map(line => { const [date, type, category, amount, note, label] = parseCsvLine(line); return { id: uid('t'), date, type: type === 'รายรับ' ? 'income' : 'expense', category, amount, note, label: label || '' }; }); }
-function importData(e) { const file = e.target.files[0]; e.target.value = ''; if (!file) return; if (file.size > MAX_BACKUP_BYTES) { showToast('ไฟล์ใหญ่เกิน 2 MB'); return; } const reader = new FileReader(); reader.onload = () => { try { const text = String(reader.result || ''); const incoming = file.name.toLowerCase().endsWith('.csv') ? { transactions: parseCsv(text), options: state.options, budgets: state.budgets } : JSON.parse(text); if (!Array.isArray(incoming.transactions)) throw new Error(); if (!confirm('นำเข้าข้อมูลจะเขียนทับรายการและงบประมาณปัจจุบัน ต้องการดำเนินการต่อหรือไม่?')) return; state = normalizeState(incoming); persist(); render(); showToast('นำเข้าข้อมูลสำเร็จ'); } catch { showToast('ไฟล์ไม่ถูกต้องหรือรูปแบบไม่รองรับ'); } }; reader.readAsText(file); }
+function importData(e) { const file = e.target.files[0]; e.target.value = ''; if (!file) return; if (!isBackupSizeAllowed(file.size, MAX_BACKUP_BYTES)) { showToast('ไฟล์ใหญ่เกิน 2 MB หรือขนาดไฟล์ไม่ถูกต้อง'); return; } const reader = new FileReader(); reader.onload = () => { try { const text = String(reader.result || ''); const incoming = file.name.toLowerCase().endsWith('.csv') ? { transactions: parseCsv(text), options: state.options, budgets: state.budgets } : JSON.parse(text); if (!Array.isArray(incoming.transactions)) throw new Error(); if (!confirm('นำเข้าข้อมูลจะเขียนทับรายการและงบประมาณปัจจุบัน ต้องการดำเนินการต่อหรือไม่?')) return; state = normalizeState(incoming); persist(); render(); showToast('นำเข้าข้อมูลสำเร็จ'); } catch { showToast('ไฟล์ไม่ถูกต้องหรือรูปแบบไม่รองรับ'); } }; reader.readAsText(file); }
 
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.querySelector('.modal-backdrop')) closeModal(); });
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {}));
