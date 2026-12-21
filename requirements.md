@@ -19,6 +19,12 @@
 - ทำงานได้ใน preview และ build เป็น static site ได้
 - พร้อมเชื่อม GitHub Pages หรือ static hosting ฟรี
 
+## Security & privacy hardening
+- เว็บไซต์ต้องใช้ Content Security Policy และไม่โหลด script จากแหล่งที่ไม่จำเป็น
+- ข้อมูล Import ต้องถูกจำกัดขนาด ตรวจรูปแบบ และ normalize ก่อนบันทึกลง browser storage
+- การแสดงผลข้อมูลที่ผู้ใช้นำเข้า ต้อง escape ก่อนสร้าง HTML และ CSV export ต้องลดความเสี่ยง formula injection
+- ต้องแจ้งผู้ใช้ว่า localStorage ไม่มีการเข้ารหัสและไม่สามารถรับประกันความปลอดภัย 100% หากอุปกรณ์ถูกบุกรุก
+
 
 ## Budget Planning
 - ตั้งงบประมาณรายเดือนแยกตามหมวดหมู่ได้
