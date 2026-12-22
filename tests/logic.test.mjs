@@ -12,6 +12,7 @@ import {
   budgetStatus,
   csvCell,
   isBackupSizeAllowed,
+  cashflowSeries,
 } from '../src/logic.js';
 
 const transactions = [
@@ -21,7 +22,7 @@ const transactions = [
 ];
 assert.deepEqual(totals(transactions), { income: 12500, expense: 3000, balance: 9500, savings: 76 });
 assert.equal(scoreOption({ returnRate: 2, term: 12, risk: 'low' }), 30);
-assert.equal(expectedReturn({ cost: 10000, returnRate: 6, term: 18 }), 900);
+assert.ok(Math.abs(expectedReturn({ cost: 10000, returnRate: 6, term: 18 }) - 939.2893956756379) < 0.000001);
 assert.equal(scoreOption({ returnRate: 20, term: 60, risk: 'high' }), 100);
 const best = recommendation([
   { name: 'safe', returnRate: 2, term: 12, risk: 'low' },
@@ -60,6 +61,15 @@ assert.equal(budgetStatus(budget[0]), 'near');
 assert.equal(budgetStatus({ ratio: 1.1 }), 'over');
 const periodBudget = budgetRowsForPeriod(dated, { 'อาหาร': 1000 }, 'week', '2026-12-23');
 assert.deepEqual(periodBudget[0], { category: 'อาหาร', limit: 1000, spent: 300, ratio: 0.3 });
+const series = cashflowSeries([
+  { date: '2026-12-01', type: 'income', amount: 1000 },
+  { date: '2026-12-03', type: 'expense', amount: 250 },
+  { date: '2026-12-08', type: 'income', amount: 500 },
+], 'week', '2026-12-03');
+assert.equal(series.start, '2026-11-30');
+assert.equal(series.end, '2026-12-06');
+assert.equal(series.buckets.reduce((sum, point) => sum + point.income, 0), 1000);
+assert.equal(series.buckets.reduce((sum, point) => sum + point.expense, 0), 250);
 
 assert.equal(csvCell('=SUM(A1:A2)'), '"\'=SUM(A1:A2)"');
 assert.equal(csvCell('+10'), '"\'+10"');

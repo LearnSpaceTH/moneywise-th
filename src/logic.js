@@ -11,7 +11,11 @@ export function scoreOption(option) {
 }
 
 export function expectedReturn(option) {
-  return Number(option.cost) * (Number(option.returnRate) / 100) * (Number(option.term) / 12);
+  const principal = Math.max(0, Number(option.cost) || 0);
+  const months = Math.max(0, Number(option.term) || 0);
+  const monthlyRate = Math.max(0, Number(option.returnRate) || 0) / 100 / 12;
+  const futureValue = monthlyRate ? principal * ((1 + monthlyRate) ** months) : principal;
+  return Math.max(0, futureValue - principal);
 }
 
 export function dcaProjection(option) {
@@ -53,45 +57,40 @@ export function transactionsForPeriod(transactions, period = 'month', anchorDate
   return transactions.filter(transaction => transaction.date >= start && transaction.date <= end);
 }
 
+export function cashflowSeries(transactions, period = 'month', anchorDate) {
+  const anchor = anchorDate || new Date().toISOString().slice(0, 10);
+  const { start, end } = periodBounds(anchor, period);
+  const dates = [];
+  const cursor = new Date(`${start}T00:00:00Z`);
+  const last = new Date(`${end}T00:00:00Z`);
+  while (cursor <= last) { dates.push(cursor.toISOString().slice(0, 10)); cursor.setUTCDate(cursor.getUTCDate() + 1); }
+  const byDate = new Map(dates.map(date => [date, { income: 0, expense: 0 }]));
+  transactions.filter(t => byDate.has(t.date)).forEach(t => { byDate.get(t.date)[t.type] += Number(t.amount) || 0; });
+  const step = period === 'week' ? 1 : Math.max(1, Math.ceil(dates.length / 7));
+  const buckets = [];
+  for (let i = 0; i < dates.length; i += step) {
+    const slice = dates.slice(i, Math.min(i + step, dates.length));
+    buckets.push({ date: slice[0], income: slice.reduce((sum, date) => sum + byDate.get(date).income, 0), expense: slice.reduce((sum, date) => sum + byDate.get(date).expense, 0) });
+  }
+  return { start, end, buckets };
+}
+
 export function budgetRows(transactions, budgets = {}, month) {
   const spent = {};
-  transactions.filter(t => t.type === 'expense' && t.date.startsWith(month)).forEach(t => {
-    spent[t.category] = (spent[t.category] || 0) + Number(t.amount);
-  });
+  transactions.filter(t => t.type === 'expense' && t.date.startsWith(month)).forEach(t => { spent[t.category] = (spent[t.category] || 0) + Number(t.amount); });
   const categories = new Set([...Object.keys(budgets), ...Object.keys(spent)]);
-  return [...categories].map(category => {
-    const limit = budgets[category] || 0;
-    const numericLimit = Number(limit);
-    const numericSpent = spent[category] || 0;
-    return { category, limit: numericLimit, spent: numericSpent, ratio: numericLimit ? numericSpent / numericLimit : 0 };
-  });
+  return [...categories].map(category => { const limit = Number(budgets[category] || 0); const numericSpent = spent[category] || 0; return { category, limit, spent: numericSpent, ratio: limit ? numericSpent / limit : 0 }; });
 }
 
 export function budgetRowsForPeriod(transactions, budgets = {}, period = 'month', anchorDate) {
   const anchor = anchorDate || new Date().toISOString().slice(0, 10);
   const { start, end } = periodBounds(anchor, period);
   const spent = {};
-  transactions.filter(t => t.type === 'expense' && t.date >= start && t.date <= end).forEach(t => {
-    spent[t.category] = (spent[t.category] || 0) + Number(t.amount);
-  });
+  transactions.filter(t => t.type === 'expense' && t.date >= start && t.date <= end).forEach(t => { spent[t.category] = (spent[t.category] || 0) + Number(t.amount); });
   const categories = new Set([...Object.keys(budgets), ...Object.keys(spent)]);
-  return [...categories].map(category => {
-    const limit = Number(budgets[category] || 0);
-    const numericSpent = spent[category] || 0;
-    return { category, limit, spent: numericSpent, ratio: limit ? numericSpent / limit : 0 };
-  });
+  return [...categories].map(category => { const limit = Number(budgets[category] || 0); const numericSpent = spent[category] || 0; return { category, limit, spent: numericSpent, ratio: limit ? numericSpent / limit : 0 }; });
 }
 
-export function budgetStatus(row) {
-  return row.limit === 0 && row.spent > 0 ? 'over' : row.ratio >= 1 ? 'over' : row.ratio >= 0.8 ? 'near' : 'ok';
-}
-
-export function csvCell(value) {
-  const text = String(value ?? '').replace(/\r?\n/g, ' ');
-  const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text;
-  return `"${guarded.replaceAll('"', '""')}"`;
-}
-
-export function isBackupSizeAllowed(size, maxBytes = 2_000_000) {
-  return Number.isFinite(size) && size >= 0 && size <= maxBytes;
-}
+export function budgetStatus(row) { return row.limit === 0 && row.spent > 0 ? 'over' : row.ratio >= 1 ? 'over' : row.ratio >= 0.8 ? 'near' : 'ok'; }
+export function csvCell(value) { const text = String(value ?? '').replace(/\r?\n/g, ' '); const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text; return `"${guarded.replaceAll('"', '""')}"`; }
+export function isBackupSizeAllowed(size, maxBytes = 2_000_000) { return Number.isFinite(size) && size >= 0 && size <= maxBytes; }
